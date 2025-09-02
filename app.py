@@ -9,6 +9,7 @@ import base64
 from statistical_functions import (
     calculate_descriptive_stats,
     perform_ttest,
+    perform_paired_ttest,
     perform_anova_oneway,
     perform_anova_twoway,
     perform_chi_square_test,
@@ -45,6 +46,8 @@ with st.sidebar:
         help="Upload your Excel file (.xlsx or .xls format)"
     )
     
+    selected_sheet = None  # Initialize selected_sheet
+    
     if uploaded_file is not None:
         st.success("File uploaded successfully!")
         
@@ -61,10 +64,11 @@ with st.sidebar:
                 
         except Exception as e:
             st.error(f"Error reading Excel file: {str(e)}")
+            selected_sheet = None
             st.stop()
 
 # Main content area
-if uploaded_file is not None:
+if uploaded_file is not None and selected_sheet is not None:
     try:
         # Load data
         df = pd.read_excel(uploaded_file, sheet_name=selected_sheet)
@@ -79,7 +83,7 @@ if uploaded_file is not None:
         with col3:
             st.metric("Numeric Columns", len(df.select_dtypes(include=[np.number]).columns))
         
-        st.dataframe(df.head(10), use_container_width=True)
+        st.dataframe(df.head(10), width='stretch')
         
         # Data type information
         with st.expander("📊 Column Information"):
@@ -89,7 +93,7 @@ if uploaded_file is not None:
                 'Non-Null Count': df.count(),
                 'Null Count': df.isnull().sum()
             })
-            st.dataframe(col_info, use_container_width=True)
+            st.dataframe(col_info, width='stretch')
         
         # Get numeric columns for analysis
         numeric_columns = df.select_dtypes(include=[np.number]).columns.tolist()
@@ -123,11 +127,11 @@ if uploaded_file is not None:
             
             if selected_desc_columns:
                 desc_stats = calculate_descriptive_stats(df[selected_desc_columns])
-                st.dataframe(desc_stats, use_container_width=True)
+                st.dataframe(desc_stats, width='stretch')
                 
                 # Visualization of descriptive statistics
                 fig = create_statistical_summary_plot(desc_stats, selected_desc_columns)
-                st.plotly_chart(fig, use_container_width=True)
+                st.plotly_chart(fig, width='stretch')
                 
         with tab2:
             st.subheader("🧪 Inferential Statistics")
@@ -140,7 +144,7 @@ if uploaded_file is not None:
             with col2:
                 test_value = st.number_input("Test value:", value=0.0, key="test_val")
             
-            if st.button("Perform T-Test"):
+            if st.button("Perform One-Sample T-Test"):
                 if ttest_column:
                     ttest_results = perform_ttest(df[ttest_column].dropna(), test_value)
                     
@@ -152,6 +156,52 @@ if uploaded_file is not None:
                     with col3:
                         significance = "Significant" if ttest_results['p_value'] < 0.05 else "Not Significant"
                         st.metric("Result (α=0.05)", significance)
+            
+            st.divider()
+            
+            # Paired Sample T-test section
+            st.write("**Paired Sample T-Test**")
+            if len(numeric_columns) >= 2:
+                col1, col2 = st.columns(2)
+                with col1:
+                    paired_col1 = st.selectbox("Select first sample:", numeric_columns, key="paired_col1")
+                with col2:
+                    available_cols = [col for col in numeric_columns if col != paired_col1]
+                    paired_col2 = st.selectbox("Select second sample:", available_cols, key="paired_col2") if available_cols else None
+                
+                if paired_col1 and paired_col2 and st.button("Perform Paired T-Test"):
+                    paired_results = perform_paired_ttest(df[paired_col1], df[paired_col2])
+                    
+                    if 'error' in paired_results:
+                        st.error(f"Error: {paired_results['error']}")
+                    else:
+                        col1, col2, col3, col4 = st.columns(4)
+                        with col1:
+                            st.metric("T-Statistic", f"{paired_results['t_statistic']:.4f}")
+                        with col2:
+                            st.metric("P-Value", f"{paired_results['p_value']:.6f}")
+                        with col3:
+                            st.metric("Mean Difference", f"{paired_results['mean_difference']:.4f}")
+                        with col4:
+                            significance = "Significant" if paired_results['p_value'] < 0.05 else "Not Significant"
+                            st.metric("Result (α=0.05)", significance)
+                        
+                        # Additional statistics
+                        st.write("**Detailed Results:**")
+                        detailed_results = pd.DataFrame({
+                            'Statistic': ['Sample Size', 'Mean Sample 1', 'Mean Sample 2', 'Mean Difference', 'Std Difference', 'Degrees of Freedom'],
+                            'Value': [
+                                paired_results['sample_size'],
+                                f"{paired_results['mean_sample1']:.4f}",
+                                f"{paired_results['mean_sample2']:.4f}",
+                                f"{paired_results['mean_difference']:.4f}",
+                                f"{paired_results['std_difference']:.4f}",
+                                paired_results['degrees_of_freedom']
+                            ]
+                        })
+                        st.dataframe(detailed_results, width='content')
+            else:
+                st.info("Need at least 2 numeric columns for paired sample t-test.")
             
             st.divider()
             
@@ -192,7 +242,7 @@ if uploaded_file is not None:
                     
                     if anova2_factor2 and st.button("Perform Two-Way ANOVA"):
                         anova2_results = perform_anova_twoway(df, anova2_dependent, anova2_factor1, anova2_factor2)
-                        st.dataframe(anova2_results, use_container_width=True)
+                        st.dataframe(anova2_results, width='stretch')
             else:
                 st.info("No categorical columns found for ANOVA analysis.")
             
@@ -239,7 +289,7 @@ if uploaded_file is not None:
                 
                 if hist_column:
                     fig = create_histogram(df, hist_column, bins)
-                    st.plotly_chart(fig, use_container_width=True)
+                    st.plotly_chart(fig, width='stretch')
             
             elif viz_type == "Box Plot":
                 box_column = st.selectbox("Select column for box plot:", numeric_columns)
@@ -248,7 +298,7 @@ if uploaded_file is not None:
                 if box_column:
                     group_col = None if group_by == "None" else group_by
                     fig = create_box_plot(df, box_column, group_col)
-                    st.plotly_chart(fig, use_container_width=True)
+                    st.plotly_chart(fig, width='stretch')
             
             elif viz_type == "Scatter Plot":
                 if len(numeric_columns) >= 2:
@@ -264,7 +314,7 @@ if uploaded_file is not None:
                     if x_column and y_column:
                         color_col = None if color_by == "None" else color_by
                         fig = create_scatter_plot(df, x_column, y_column, color_col)
-                        st.plotly_chart(fig, use_container_width=True)
+                        st.plotly_chart(fig, width='stretch')
                 else:
                     st.info("Need at least 2 numeric columns for scatter plot.")
             
@@ -273,7 +323,7 @@ if uploaded_file is not None:
                 
                 if dist_column:
                     fig = create_distribution_plot(df, dist_column)
-                    st.plotly_chart(fig, use_container_width=True)
+                    st.plotly_chart(fig, width='stretch')
         
         with tab4:
             st.subheader("🔗 Correlation Analysis")
@@ -292,11 +342,11 @@ if uploaded_file is not None:
                     
                     # Display correlation matrix
                     st.write("**Correlation Matrix**")
-                    st.dataframe(corr_matrix, use_container_width=True)
+                    st.dataframe(corr_matrix, width='stretch')
                     
                     # Correlation heatmap
                     fig = create_correlation_heatmap(corr_matrix)
-                    st.plotly_chart(fig, use_container_width=True)
+                    st.plotly_chart(fig, width='stretch')
                     
                     # Strongest correlations
                     st.write("**Strongest Correlations**")
@@ -313,8 +363,8 @@ if uploaded_file is not None:
                             })
                     
                     corr_df = pd.DataFrame(corr_pairs)
-                    corr_df = corr_df.reindex(corr_df['Correlation'].abs().sort_values(ascending=False).index)
-                    st.dataframe(corr_df.head(10), use_container_width=True)
+                    corr_df = corr_df.sort_values('Correlation', key=abs, ascending=False).reset_index(drop=True)
+                    st.dataframe(corr_df.head(10), width='stretch')
                 else:
                     st.info("Select at least 2 columns for correlation analysis.")
             else:
@@ -336,13 +386,13 @@ if uploaded_file is not None:
                 ]
             }
             overview_df = pd.DataFrame(overview_data)
-            st.dataframe(overview_df, use_container_width=True)
+            st.dataframe(overview_df, width='stretch')
             
             # Summary statistics for all numeric columns
             if numeric_columns:
                 st.write("**Complete Descriptive Statistics**")
                 full_desc_stats = calculate_descriptive_stats(df[numeric_columns])
-                st.dataframe(full_desc_stats, use_container_width=True)
+                st.dataframe(full_desc_stats, width='stretch')
                 
                 # Download button for summary
                 csv_buffer = io.StringIO()

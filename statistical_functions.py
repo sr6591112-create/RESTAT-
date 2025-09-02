@@ -68,7 +68,7 @@ def calculate_descriptive_stats(df):
     
     return pd.DataFrame(stats_dict).round(4)
 
-def perform_ttest(data, test_value=0):
+def perform_ttest(data, test_value=0.0):
     """
     Perform one-sample t-test.
     
@@ -294,6 +294,54 @@ def calculate_correlation_matrix(df):
     except Exception as e:
         print(f"Error calculating correlation matrix: {str(e)}")
         return pd.DataFrame()
+
+def perform_paired_ttest(data1, data2):
+    """
+    Perform paired sample t-test.
+    
+    Parameters:
+    data1 (pd.Series): First sample data
+    data2 (pd.Series): Second sample data
+    
+    Returns:
+    dict: Paired t-test results including t-statistic and p-value
+    """
+    try:
+        # Ensure both series have same length and remove missing values
+        df_temp = pd.DataFrame({'data1': data1, 'data2': data2}).dropna()
+        
+        if len(df_temp) < 2:
+            return {
+                't_statistic': np.nan,
+                'p_value': np.nan,
+                'error': 'Insufficient paired data for t-test (need at least 2 complete pairs)'
+            }
+        
+        clean_data1 = df_temp['data1']
+        clean_data2 = df_temp['data2']
+        
+        # Perform paired t-test
+        t_stat, p_value = stats.ttest_rel(clean_data1, clean_data2)
+        
+        # Calculate difference statistics
+        differences = clean_data1 - clean_data2
+        
+        return {
+            't_statistic': t_stat,
+            'p_value': p_value,
+            'degrees_of_freedom': len(clean_data1) - 1,
+            'mean_difference': differences.mean(),
+            'std_difference': differences.std(),
+            'sample_size': len(clean_data1),
+            'mean_sample1': clean_data1.mean(),
+            'mean_sample2': clean_data2.mean()
+        }
+    except Exception as e:
+        return {
+            't_statistic': np.nan,
+            'p_value': np.nan,
+            'error': str(e)
+        }
 
 def calculate_regression_analysis(df, x_var, y_var):
     """
