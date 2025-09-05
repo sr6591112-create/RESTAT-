@@ -37,38 +37,60 @@ st.title("📊 Restat.AI")
 st.markdown("**Comprehensive Statistical Analysis Tool with Interactive Visualizations**")
 st.markdown("Upload your Excel data and get detailed statistical insights with interactive charts and graphs.")
 
-# Sidebar for file upload and options
-with st.sidebar:
-    st.header("📁 Data Upload")
-    uploaded_file = st.file_uploader(
-        "Choose an Excel file",
-        type=['xlsx', 'xls'],
-        help="Upload your Excel file (.xlsx or .xls format)"
-    )
-    
-    selected_sheet = None  # Initialize selected_sheet
-    
-    if uploaded_file is not None:
-        st.success("File uploaded successfully!")
-        
-        # Sheet selection
-        try:
-            excel_file = pd.ExcelFile(uploaded_file)
-            sheet_names = excel_file.sheet_names
-            
-            if len(sheet_names) > 1:
-                selected_sheet = st.selectbox("Select sheet:", sheet_names)
-            else:
-                selected_sheet = sheet_names[0]
-                st.info(f"Using sheet: {selected_sheet}")
-                
-        except Exception as e:
-            st.error(f"Error reading Excel file: {str(e)}")
-            selected_sheet = None
-            st.stop()
+st.divider()
 
-# Main content area
+# File Upload Section on Main Page
+st.header("📁 Upload Your Data")
+st.markdown("Get started by uploading your Excel file to begin statistical analysis")
+
+uploaded_file = st.file_uploader(
+    "Choose an Excel file",
+    type=['xlsx', 'xls'],
+    help="Upload your Excel file (.xlsx or .xls format)"
+)
+
+selected_sheet = None  # Initialize selected_sheet
+
+if uploaded_file is not None:
+    st.success("✅ File uploaded successfully!")
+    
+    # Sheet selection
+    try:
+        excel_file = pd.ExcelFile(uploaded_file)
+        sheet_names = excel_file.sheet_names
+        
+        if len(sheet_names) > 1:
+            st.write("**Select Sheet:**")
+            selected_sheet = st.selectbox("Choose the sheet to analyze:", sheet_names, label_visibility="collapsed")
+        else:
+            selected_sheet = sheet_names[0]
+            st.info(f"📄 Using sheet: **{selected_sheet}**")
+            
+    except Exception as e:
+        st.error(f"❌ Error reading Excel file: {str(e)}")
+        selected_sheet = None
+        st.stop()
+
+# Sidebar for additional options (optional)
+with st.sidebar:
+    if uploaded_file is not None:
+        st.header("📊 Quick Info")
+        st.markdown(f"**File:** {uploaded_file.name}")
+        if selected_sheet:
+            st.markdown(f"**Sheet:** {selected_sheet}")
+    else:
+        st.header("ℹ️ Instructions")
+        st.markdown("""
+        **Steps to get started:**
+        1. Upload your Excel file above
+        2. Select sheet if multiple available
+        3. Explore your data analysis options
+        4. Generate visualizations and reports
+        """)
+
+# Analysis Section
 if uploaded_file is not None and selected_sheet is not None:
+    st.divider()
     try:
         # Load data
         df = pd.read_excel(uploaded_file, sheet_name=selected_sheet)
@@ -411,27 +433,50 @@ if uploaded_file is not None and selected_sheet is not None:
         st.info("Please ensure your Excel file contains valid data and try again.")
 
 else:
-    # Welcome page when no file is uploaded
-    st.markdown("## 🚀 Welcome to Restat.AI!")
-    st.markdown("""
-    ### Features:
-    - **📊 Descriptive Statistics**: Mean, Median, Mode, Standard Deviation, Variance, Range
-    - **🧪 Inferential Statistics**: T-tests, One-way & Two-way ANOVA, P-value calculations
-    - **📈 Advanced Analysis**: Chi-square tests, Correlation analysis
-    - **📊 Interactive Visualizations**: Histograms, Box plots, Scatter plots, Distribution plots
-    - **🔗 Correlation Analysis**: Correlation matrices and heatmaps
-    - **📋 Comprehensive Reports**: Downloadable summary statistics
+    st.divider()
     
-    ### Getting Started:
-    1. Upload your Excel file (.xlsx or .xls) using the sidebar
-    2. Select the appropriate sheet if multiple sheets are available
-    3. Explore your data with various statistical analyses and visualizations
-    4. Download comprehensive reports for your analysis
+    # Features overview when no file is uploaded
+    st.markdown("## ✨ What You Can Do With Restat.AI")
     
-    ### Supported File Formats:
-    - Excel files (.xlsx, .xls)
-    - Data with numeric columns for statistical analysis
-    - Multiple sheets support
-    """)
+    col1, col2 = st.columns(2)
     
-    st.info("👈 Upload your Excel file in the sidebar to begin your statistical analysis journey!")
+    with col1:
+        st.markdown("""
+        ### 📊 **Descriptive Statistics**
+        - Mean, Median, Mode
+        - Standard Deviation, Variance, Range
+        - Quartiles and IQR
+        - Skewness and Kurtosis
+        
+        ### 🧪 **Inferential Statistics**
+        - One-sample T-tests
+        - **Paired Sample T-tests**
+        - One-way & Two-way ANOVA
+        - P-value calculations
+        """)
+    
+    with col2:
+        st.markdown("""
+        ### 📈 **Advanced Analysis**
+        - Chi-square tests
+        - Correlation analysis
+        - Interactive visualizations
+        
+        ### 📊 **Visual Analytics**
+        - Histograms & Box plots
+        - Scatter plots & Distribution plots
+        - Correlation heatmaps
+        - Statistical summary charts
+        """)
+    
+    st.markdown("### 📋 **Export & Reports**")
+    st.markdown("- Downloadable CSV summary statistics")
+    st.markdown("- Interactive charts and visualizations")
+    st.markdown("- Comprehensive analysis reports")
+    
+    st.divider()
+    
+    st.markdown("### 📁 **Supported Formats**")
+    st.markdown("- Excel files (.xlsx, .xls)")
+    st.markdown("- Multiple sheet support")
+    st.markdown("- Automatic data type detection")
